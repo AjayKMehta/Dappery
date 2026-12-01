@@ -115,14 +115,29 @@ jobs:
           # By default it returns PRs in any state.
           filterOutDraft: true
 
+      - id: can-update-locks
+        name: Determine if lock files can be updated
+        if: env.ENABLED == '1'
+        env:
+          PR_FOUND: ${{ steps.pr-check.outputs.pr_found }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$PR_FOUND" == "true" ] && { [ "$EVENT_NAME" != "pull_request" ] || [ "$HEAD_REPO" == "$REPO" ]; }; then
+            echo "run=true" >> $GITHUB_OUTPUT
+          else
+            echo "run=false" >> $GITHUB_OUTPUT
+          fi
+
       - id: dotnet-restore
         name: Install dependencies
-        if: env.ENABLED == '1' && steps.pr-check.outputs.pr_found == 'true'
+        if: steps.can-update-locks.outputs.run == 'true'
         run: |
             dotnet restore --force-evaluate && git add .
 
       - id: commit
-        if: env.ENABLED == '1' && steps.pr-check.outputs.pr_found == 'true'
+        if: steps.can-update-locks.outputs.run == 'true'
         uses: qoomon/actions--create-commit@7102b1a8b3cb8716dc70dbeb6d774c375d779d2f # v1.2.5
         with:
           message: Committing changes to lock files [skip ci]
@@ -130,7 +145,7 @@ jobs:
           skip-empty: true
 
       - id: push-changes
-        if: env.ENABLED == '1' && steps.pr-check.outputs.pr_found == 'true' && steps.commit.outputs.commit != null
+        if: steps.can-update-locks.outputs.run == 'true' && steps.commit.outputs.commit != null
         env:
           HEAD_REF: ${{ github.head_ref || github.ref_name }}
         run: git push origin HEAD:$HEAD_REF
