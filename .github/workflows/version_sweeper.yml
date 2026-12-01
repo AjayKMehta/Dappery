@@ -77,8 +77,8 @@ jobs:
         run: |
           upgradeProjects="$UPGRADE_PROJECTS"
 
-          # Install .NET Upgrade Assistant global tool
-          dotnet tool install --global upgrade-assistant --version 0.5.0
+          # Restore .NET tools from manifest
+          dotnet tool restore
 
           # Iterate all upgrade projects
           while IFS= read -r projectDir; do
@@ -88,7 +88,7 @@ jobs:
             git checkout -b upgrade/$projectDir
 
             # Perform the upgrade using upgrade-assistant
-            upgrade-assistant upgrade "$projectDir" --non-interactive -t "$SUPPORT"
+            dotnet tool run upgrade-assistant upgrade "$projectDir" --non-interactive -t "$SUPPORT"
 
             # Commit the changes
             git add .
