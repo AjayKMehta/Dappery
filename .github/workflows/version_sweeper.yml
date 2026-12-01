@@ -64,23 +64,24 @@ jobs:
         with:
           owner: ${{ github.repository_owner }}
           name: ${{ github.repository }}
-          branch: ${{ github.ref }}
+          branch: ${{ github.ref_name }}
           sdkCompliance: true
       - id: create-prs
         name: Create pull requests
         if: steps.dotnet-version-sweeper.outputs.has-remaining-work == 'true'
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           UPGRADE_PROJECTS: ${{ steps.dotnet-version-sweeper.outputs.upgrade-projects }}
-          SUPPORT: ${{ inputs.support }}
+          SUPPORT: ${{ inputs.support || 'LTS' }}
           DOTNET_CLI_TELEMETRY_OPTOUT: true
         run: |
           upgradeProjects="$UPGRADE_PROJECTS"
 
           # Install .NET Upgrade Assistant global tool
-          dotnet tool install --global upgrade-assistant
+          dotnet tool install --global upgrade-assistant --version 0.5.0
 
           # Iterate all upgrade projects
-          for projectDir in "${upgradeProjects[@]}"; do
+          while IFS= read -r projectDir; do
             echo "Project Directory: $projectDir"
 
             # Create a new branch
@@ -91,15 +92,15 @@ jobs:
 
             # Commit the changes
             git add .
-            git commit -m ".NET Version Sweeper: Upgraded $projectDir"
+            git diff --quiet || git commit -m ".NET Version Sweeper: Upgraded $projectDir"
 
             # Push the branch to the repository
             git push origin upgrade/$projectDir
 
             # Create a pull request
             gh pr create \
-              --base main \
+              --base master \
               --head upgrade/$projectDir \
               --title "Upgraded $projectDir" \
               --body "Proposed upgrade for $projectDir"
-          done
+          done <<< "$UPGRADE_PROJECTS"
