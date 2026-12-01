@@ -19,6 +19,7 @@ jobs:
   pre_job:
     name: Check for Duplicate Actions
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: write # Need to check/cancel actions.
     # Map a step output to a job output

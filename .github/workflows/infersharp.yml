@@ -22,6 +22,7 @@ jobs:
     name: Check for Duplicate Actions
     # continue-on-error: true # Uncomment once integration is finished
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Map a step output to a job output
     permissions:
       actions: write
