@@ -97,7 +97,6 @@ jobs:
         with:
           cache: true
           cache-dependency-path: "**/packages.lock.json"
-          dotnet-version: 10.0.x
 
       - id: install-dotnet-coverage
         name: Install dotnet-coverage tool
