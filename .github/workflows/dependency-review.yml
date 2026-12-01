@@ -6,8 +6,10 @@ defaults:
     shell: bash
 
 on:
+  push:
   pull_request:
     types: [opened, synchronize, reopened]
+  merge_group:
 
 env:
   CHECK_PERMISSIONS: 0
@@ -63,6 +65,9 @@ jobs:
         name: Review dependencies
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
-          head-ref: master
+          base-ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before || (github.event_name == 'merge_group' && 'main' || 'unsupported trigger' ) ) }}
+          head-ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || (github.event_name == 'push' && github.sha || (github.event_name == 'merge_group' && github.ref || 'unsupported trigger' ) ) }}
           fail-on-severity: high
           comment-summary-in-pr: always
+          retry-on-snapshot-warnings: true
+          show-patched-versions: true
