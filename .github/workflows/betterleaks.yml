@@ -42,10 +42,9 @@ jobs:
     needs: pre_job
     if: needs.pre_job.outputs.should_skip != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
-      actions: write
       contents: read
-      pull-requests: write
       security-events: write
     steps:
       - id: check-permissions
@@ -71,6 +70,6 @@ jobs:
       - id: upload-sarif
         name: Upload sarif
         uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
-        if: always()
+        if: always() && steps.detect-secrets.outputs.sarif-path != ''
         with:
           sarif_file: ${{ steps.detect-secrets.outputs.sarif-path }}
