@@ -98,10 +98,10 @@ jobs:
           cache: true
           cache-dependency-path: "**/packages.lock.json"
 
-      - id: install-dotnet-coverage
-        name: Install dotnet-coverage tool
+      - id: restore-dotnet-tools
+        name: Restore .NET tools
         if: env.ENABLED == '1'
-        run: dotnet tool install -g dotnet-coverage
+        run: dotnet tool restore
 
       - id: pr-check
         name: Check if PR for current commit
@@ -212,7 +212,7 @@ jobs:
       - id: merge-cov
         name: Merge code coverage results
         if: env.USE_MERGE == 1 && env.ENABLED == '1'
-        run: dotnet-coverage merge **/*/*.cobertura.xml -f cobertura -o ./cobertura.xml
+        run: dotnet tool run dotnet-coverage merge **/*/*.cobertura.xml -f cobertura -o ./cobertura.xml
         shell: bash
 
         # In v4, Artifacts are immutable (unless deleted). So you must change
