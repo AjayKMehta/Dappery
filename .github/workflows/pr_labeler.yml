@@ -1,4 +1,7 @@
 name: Pull Request Labeler
+
+# pull_request_target grants write access for fork PRs: never check out or run
+# PR code in this workflow.
 on:
   - pull_request_target
 

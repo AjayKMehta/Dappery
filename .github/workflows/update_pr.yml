@@ -31,6 +31,8 @@ jobs:
         name: Update PR
         uses: adRise/update-pr-branch@e96e796f4ab23ab388016fdaed7092de99bd71cf # v0.11.1
         with:
+          # Fine-grained PAT with contents and pull-requests write, short expiry.
+          # Must not be GITHUB_TOKEN: pushes made with it do not trigger CI.
           token: ${{ secrets.ACTION_USER_TOKEN }}
           base: master
           required_approval_count: 0
