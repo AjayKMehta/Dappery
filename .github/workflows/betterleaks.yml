@@ -70,6 +70,7 @@ jobs:
       - id: upload-sarif
         name: Upload sarif
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        if: always() && steps.detect-secrets.outputs.sarif-path != ''
+        # Fork PRs cannot upload SARIF (no security-events: write).
+        if: always() && steps.detect-secrets.outputs.sarif-path != '' && !github.event.pull_request.head.repo.fork
         with:
           sarif_file: ${{ steps.detect-secrets.outputs.sarif-path }}

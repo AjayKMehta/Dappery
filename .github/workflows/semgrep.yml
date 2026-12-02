@@ -51,7 +51,8 @@ jobs:
   semgrep:
     name: Semgrep/CI
     needs: pre_job
-    if: needs.pre_job.outputs.should_skip != 'true'
+    # semgrep ci needs SEMGREP_APP_TOKEN, which fork PRs do not receive.
+    if: needs.pre_job.outputs.should_skip != 'true' && !github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:

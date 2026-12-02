@@ -150,5 +150,7 @@ jobs:
         name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
+          # Fork PRs cannot upload SARIF (no security-events: write), and a 403 fails the step.
+          upload: ${{ github.event.pull_request.head.repo.fork && 'never' || 'always' }}
           # yamllint disable-line
           category: "/language:${{matrix.language}}"
