@@ -1,6 +1,6 @@
 codecov:
   notify:
-    after_n_builds: 5
+    after_n_builds: 1 # test.yml uploads coverage exactly once per run
 comment: # this is a top-level key
   behavior: default
   require_changes: true
