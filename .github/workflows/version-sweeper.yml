@@ -6,6 +6,10 @@ defaults:
     shell: bash
 
 on:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/version-sweeper.yml'
   schedule:
     - cron: 0 0 1 * *
   workflow_dispatch:
