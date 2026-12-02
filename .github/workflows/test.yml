@@ -60,7 +60,12 @@ jobs:
       TESTINGPLATFORM_DIAGNOSTIC_VERBOSITY: Information
     permissions:
       contents: write # Need to check out code and push changes
-      pull-requests: write # Need to update PR
+      pull-requests: read # Need to find the PR
+
+    outputs:
+      enabled: ${{ steps.set-env.outputs.enabled }}
+      pr_found: ${{ steps.pr-check.outputs.pr_found }}
+      pr_number: ${{ steps.pr-check.outputs.number }}
 
     steps:
       - name: Checkout Repository
@@ -79,8 +84,10 @@ jobs:
         run: |
           if [ "${STEPS_FILTER_OUTPUTS_CODE}" == "true" ] || [ "${STEPS_FILTER_OUTPUTS_TEST}" == "true" ] || [ "${STEPS_FILTER_OUTPUTS_TOOL}" == "true" ]; then
             echo "ENABLED=1" >> $GITHUB_ENV
+            echo "enabled=1" >> $GITHUB_OUTPUT
           else
             echo "ENABLED=0" >> $GITHUB_ENV
+            echo "enabled=0" >> $GITHUB_OUTPUT
           fi
         env:
           STEPS_FILTER_OUTPUTS_CODE: ${{ steps.filter.outputs.code }}
@@ -177,50 +184,6 @@ jobs:
             **/TestResults/**/*.log
           if-no-files-found: warn
 
-      - id: generate-report
-        name: Generate codecoverage report
-        if: env.ENABLED == '1'
-        uses: danielpalme/ReportGenerator-GitHub-Action@70c37c4d588cff5bf9cf190830c6f01dfcfb884b # 5.6.1
-        with:
-          reports: "**/TestResults/**/coverage.cobertura.xml"
-          # yamllint disable-line
-          targetdir: "${{ github.workspace }}/coveragereport"
-          reporttypes: Cobertura;MarkdownSummaryGithub;MarkdownAssembliesSummary
-          classfilters: -System.*;-Microsoft.*;-Newtonsoft.*;-System.Text.RegularExpressions.*;-xunit.*;-NUnit.*;-TUnit.*
-
-      - id: upload-codecov
-        name: Upload code coverage results to codecov
-        if: env.ENABLED == '1'
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          flags: unittests
-          fail_ci_if_error: true
-          files: ${{ github.workspace }}/coveragereport/Cobertura.xml
-          token: ${{ secrets.CODECOV_TOKEN }}
-          verbose: true
-
-      # https://github.com/danielpalme/ReportGenerator/issues/431
-      - id: publish-pr-cov-summary
-        name: Publish PR coverage summary
-        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
-        if: steps.pr-check.outputs.pr_found == 'true'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          hide: true # Hide previous comment
-          hide_classify: OUTDATED
-          skip_unchanged: true
-          number: ${{ steps.pr-check.outputs.number }}
-          path: coveragereport/Summary.md
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          header: Code coverage
-
-      - id: publish-cov
-        name: Publish coverage in build summary
-        if: env.ENABLED == '1'
-        run: cat $GITHUB_WORKSPACE/coveragereport/SummaryGithub.md >> $GITHUB_STEP_SUMMARY
-        shell: bash
-
       - id: merge-cov
         name: Merge code coverage results
         if: env.USE_MERGE == 1 && env.ENABLED == '1'
@@ -239,4 +202,64 @@ jobs:
           name: code-coverage-report
           path: |
             **/TestResults/**/*.cobertura.xml
-            coveragereport/*.md
+
+  coverage:
+    name: Publish coverage
+    needs: test
+    if: needs.test.outputs.enabled == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write # Need to update the coverage comment
+    steps:
+      - name: Download coverage results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: code-coverage-report
+          path: coverage
+
+      - id: generate-report
+        name: Generate codecoverage report
+        uses: danielpalme/ReportGenerator-GitHub-Action@70c37c4d588cff5bf9cf190830c6f01dfcfb884b # 5.6.1
+        with:
+          reports: "coverage/**/*.cobertura.xml"
+          # yamllint disable-line
+          targetdir: "${{ github.workspace }}/coverage/coveragereport"
+          reporttypes: Cobertura;MarkdownSummaryGithub;MarkdownAssembliesSummary
+          classfilters: -System.*;-Microsoft.*;-Newtonsoft.*;-System.Text.RegularExpressions.*;-xunit.*;-NUnit.*;-TUnit.*
+
+      - id: upload-codecov
+        name: Upload code coverage results to codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          flags: unittests
+          fail_ci_if_error: true
+          files: ${{ github.workspace }}/coverage/coveragereport/Cobertura.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+          verbose: true
+
+      # https://github.com/danielpalme/ReportGenerator/issues/431
+      - id: publish-pr-cov-summary
+        name: Publish PR coverage summary
+        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+        if: needs.test.outputs.pr_found == 'true'
+        with:
+          hide: true # Hide previous comment
+          hide_classify: OUTDATED
+          skip_unchanged: true
+          number: ${{ needs.test.outputs.pr_number }}
+          path: coverage/coveragereport/Summary.md
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          header: Code coverage
+
+      - id: publish-cov
+        name: Publish coverage in build summary
+        run: cat $GITHUB_WORKSPACE/coverage/coveragereport/SummaryGithub.md >> $GITHUB_STEP_SUMMARY
+        shell: bash
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: coverage/coveragereport/*.md
