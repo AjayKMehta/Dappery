@@ -74,6 +74,8 @@ jobs:
 
   analyze:
     needs: pre_job
+    # Never skip this job: it is a required check. Fork PRs run a source-only
+    # analysis instead (no SARIF upload, no build to throw away).
     if: needs.pre_job.outputs.should_skip != 'true'
 
     name: Analyze (${{ matrix.language }})
@@ -111,12 +113,13 @@ jobs:
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.build-mode }}
+          # Fork PRs cannot upload SARIF, so skip the manual build and analyze source only.
+          build-mode: ${{ github.event.pull_request.head.repo.fork && 'none' || matrix.build-mode }}
           dependency-caching: true
 
       - id: setup-dotnet
         name: Set up .NET
-        if: matrix.build-mode == 'manual'
+        if: matrix.build-mode == 'manual' && !github.event.pull_request.head.repo.fork
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           cache: true
@@ -124,7 +127,7 @@ jobs:
 
       - id: dotnet-restore
         name: Restore NuGet packages
-        if: matrix.build-mode == 'manual'
+        if: matrix.build-mode == 'manual' && !github.event.pull_request.head.repo.fork
         run: |
           if [[ "${PR_LOGIN}" == "dependabot[bot]" ]]; then
             dotnet restore --force-evaluate && git add .
@@ -152,7 +155,7 @@ jobs:
 
       - id: build
         name: Build
-        if: matrix.build-mode == 'manual'
+        if: matrix.build-mode == 'manual' && !github.event.pull_request.head.repo.fork
         run: dotnet build --configuration Release --no-restore --tl
 
       - id: codeql-analysis
