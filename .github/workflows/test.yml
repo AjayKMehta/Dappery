@@ -91,8 +91,9 @@ jobs:
 
       - id: set-env
         name: Set environment variable
+        # paths-filter sees an empty diff for workflow_dispatch, so force it on.
         run: |
-          if [ "${STEPS_FILTER_OUTPUTS_CODE}" == "true" ] || [ "${STEPS_FILTER_OUTPUTS_TEST}" == "true" ] || [ "${STEPS_FILTER_OUTPUTS_TOOL}" == "true" ]; then
+          if [ "$EVENT_NAME" == "workflow_dispatch" ] || [ "${STEPS_FILTER_OUTPUTS_CODE}" == "true" ] || [ "${STEPS_FILTER_OUTPUTS_TEST}" == "true" ] || [ "${STEPS_FILTER_OUTPUTS_TOOL}" == "true" ]; then
             echo "ENABLED=1" >> $GITHUB_ENV
             echo "enabled=1" >> $GITHUB_OUTPUT
           else
@@ -100,6 +101,7 @@ jobs:
             echo "enabled=0" >> $GITHUB_OUTPUT
           fi
         env:
+          EVENT_NAME: ${{ github.event_name }}
           STEPS_FILTER_OUTPUTS_CODE: ${{ steps.filter.outputs.code }}
           STEPS_FILTER_OUTPUTS_TEST: ${{ steps.filter.outputs.test }}
           STEPS_FILTER_OUTPUTS_TOOL: ${{ steps.filter.outputs.tools }}
