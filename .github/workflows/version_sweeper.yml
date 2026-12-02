@@ -70,37 +70,32 @@ jobs:
         name: Create pull requests
         if: steps.dotnet-version-sweeper.outputs.has-remaining-work == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # PAT so created PRs trigger CI (GITHUB_TOKEN-created PRs do not).
+          GH_TOKEN: ${{ secrets.ACTION_USER_TOKEN }}
           UPGRADE_PROJECTS: ${{ steps.dotnet-version-sweeper.outputs.upgrade-projects }}
           SUPPORT: ${{ inputs.support || 'LTS' }}
           DOTNET_CLI_TELEMETRY_OPTOUT: true
         run: |
-          upgradeProjects="$UPGRADE_PROJECTS"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Restore .NET tools from manifest
           dotnet tool restore
 
-          # Iterate all upgrade projects
           while IFS= read -r projectDir; do
-            echo "Project Directory: $projectDir"
+            [ -z "$projectDir" ] && continue
+            branch="upgrade/$projectDir"
 
-            # Create a new branch
-            git checkout -b upgrade/$projectDir
-
-            # Perform the upgrade using upgrade-assistant
+            git checkout -B "$branch" master
             dotnet tool run upgrade-assistant upgrade "$projectDir" --non-interactive -t "$SUPPORT"
 
-            # Commit the changes
-            git add .
-            git diff --quiet || git commit -m ".NET Version Sweeper: Upgraded $projectDir"
+            git add -A
+            git diff --cached --quiet && continue
 
-            # Push the branch to the repository
-            git push origin upgrade/$projectDir
-
-            # Create a pull request
-            gh pr create \
-              --base master \
-              --head upgrade/$projectDir \
+            git commit -m ".NET Version Sweeper: Upgraded $projectDir"
+            git push --force-with-lease -u origin "$branch"
+            gh pr create --base master --head "$branch" \
               --title "Upgraded $projectDir" \
-              --body "Proposed upgrade for $projectDir"
+              --body "Proposed upgrade for $projectDir" \
+              || echo "PR already exists for $branch"
           done <<< "$UPGRADE_PROJECTS"
+          git checkout master
