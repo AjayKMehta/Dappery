@@ -4,6 +4,15 @@ on:
   pull_request:
   push:
   workflow_dispatch:
+    inputs:
+      check_permissions:
+        description: Check action permissions (0 or 1).
+        required: false
+        type: choice
+        options:
+          - '0'
+          - '1'
+        default: '0'
 
 concurrency:
   # github.event.pull_request.number || github.ref: pull request number or branch name if not a pull request
@@ -11,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CHECK_PERMISSIONS: 0
+  CHECK_PERMISSIONS: ${{ inputs.check_permissions || '0' }}
 
 permissions: {}
 
