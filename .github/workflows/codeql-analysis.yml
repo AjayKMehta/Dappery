@@ -141,24 +141,6 @@ jobs:
           HEAD_REF: ${{ github.head_ref || github.ref_name }}
         run: git push origin HEAD:$HEAD_REF
 
-      - id: pr-check
-        name: Check if PR for current commit
-        uses: 8BitJonny/gh-get-current-pr@4056877062a1f3b624d5d4c2bedefa9cf51435c9 # 4.0.0
-        with:
-          # This will work no matter the trigger event and no matter if it is the first PR commit or not.
-          sha: ${{ github.event.pull_request.head.sha }}
-          # By default it returns PRs in any state.
-          filterOutClosed: true
-          # By default it returns PRs in any state.
-          filterOutDraft: true
-
-      - id: dotnet-restore-locked
-        name: Restore NuGet packages (locked)
-        # No PR found implies not Dependabot-related.
-        if: steps.pr-check.outputs.pr_found == 'false'
-        run: |
-          dotnet restore --locked-mode
-
       - id: build
         name: Build
         if: matrix.build-mode == 'manual'
