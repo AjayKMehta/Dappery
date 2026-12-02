@@ -2,11 +2,12 @@ code:
     - "**/*.cs"
     - "**/*.csproj"
     - "**/*.props"
-    - "**/*.slnx"
-codeql:
-    - .github/workflows/codeql-analysis.yml
+    - "**/*.slnx?"
 test:
     - .github/workflows/test.yml
     - "**/*.runsettings"
+tools:
+    - "global.json"
+    - ".config/dotnet-tools.json"
 workflows:
     - .github/workflows/*.yml
