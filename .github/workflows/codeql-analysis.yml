@@ -127,7 +127,7 @@ jobs:
 
       - id: commit-changes
         name: Commit changes
-        if: matrix.build-mode == 'manual'
+        if: matrix.build-mode == 'manual' && github.event.pull_request.head.repo.full_name == github.repository
         uses: qoomon/actions--create-commit@7102b1a8b3cb8716dc70dbeb6d774c375d779d2f # v1.2.5
         with:
           message: Committing changes to lock files [skip ci]
@@ -136,7 +136,7 @@ jobs:
 
       - id: push-changes
         name: Push changes
-        if: matrix.build-mode == 'manual' && steps.commit-changes.outputs.commit != null
+        if: steps.commit-changes.outputs.commit
         env:
           HEAD_REF: ${{ github.head_ref || github.ref_name }}
         run: git push origin HEAD:$HEAD_REF
