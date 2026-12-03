@@ -164,15 +164,19 @@ jobs:
           allow-empty: false
           skip-empty: true
 
+      # The lease makes the push fail if the PR branch moved after checkout,
+      # e.g. Dependabot pushed a newer commit. That is intentional: the stale
+      # lock-file commit must not overwrite it; the next run recomputes locks.
       - id: push-changes
         if: steps.commit.outputs.commit
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.head_ref || github.ref_name }}
+          EXPECTED_TIP: ${{ github.event.pull_request.head.sha || github.sha }}
           GIT_CONFIG_COUNT: 1
           GIT_CONFIG_KEY_0: credential.helper
           GIT_CONFIG_VALUE_0: '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
-        run: git push origin "HEAD:$HEAD_REF"
+        run: git push --force-with-lease="refs/heads/$HEAD_REF:$EXPECTED_TIP" origin "HEAD:$HEAD_REF"
 
       - id: dotnet-restore-locked
         name: Restore (locked)
