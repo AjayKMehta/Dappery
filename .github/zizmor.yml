@@ -12,4 +12,4 @@ rules:
         "*": hash-pin
   dangerous-triggers:
     ignore:
-      - pr_labeler.yml
+      - pr-labeler.yml
