@@ -15,9 +15,9 @@ on:
         required: false
         type: choice
         options:
-          - '0'
-          - '1'
-        default: '0'
+          - "0"
+          - "1"
+        default: "0"
 
 concurrency:
   # Same group for a branch push and its pull_request run, so only one survives.
@@ -203,13 +203,12 @@ jobs:
         name: Merge code coverage results
         if: env.USE_MERGE == 1 && env.ENABLED == '1'
         run: dotnet tool run dotnet-coverage merge **/*/*.cobertura.xml -f cobertura -o ./cobertura.xml
-        shell: bash
 
         # In v4, Artifacts are immutable (unless deleted). So you must change
         # each of the uploaded Artifacts to have a different name and filter the
         # downloads by name to achieve the same effect
-      - id: archive-results
-        name: Archive results
+      - id: upload-results
+        name: Upload results
         # https://github.com/actions/upload-artifact/blob/main/docs/MIGRATION.md
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: env.ENABLED == '1'
