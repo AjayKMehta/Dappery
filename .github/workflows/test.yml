@@ -18,6 +18,14 @@ on:
           - "0"
           - "1"
         default: "0"
+      merge_coverage:
+        description: Merge coverage results before uploading (0 or 1).
+        required: false
+        type: choice
+        options:
+          - "0"
+          - "1"
+        default: "0"
 
 concurrency:
   # Same group for a branch push and its pull_request run, so only one survives.
@@ -28,7 +36,7 @@ concurrency:
 env:
   CHECK_PERMISSIONS: ${{ inputs.check_permissions || '0' }}
   # Only merge code coverage results if 1
-  USE_MERGE: 0
+  USE_MERGE: ${{ inputs.merge_coverage || '0' }}
   BUILD_CONFIG: Release
 
 permissions: {}
@@ -39,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      actions: write
+      actions: read
       contents: read
     # Map a step output to a job output
     outputs:
@@ -53,7 +61,6 @@ jobs:
         name: Check for duplicate actions
         uses: fkirc/skip-duplicate-actions@b974a9395958c231af965b70070979a577efa578 # v5.3.2
         with:
-          cancel_others: true
           skip_after_successful_duplicate: true
           concurrent_skipping: same_content_newer
 
@@ -67,14 +74,15 @@ jobs:
       NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
-      TESTINGPLATFORM_DIAGNOSTIC: 1
+      TESTINGPLATFORM_DIAGNOSTIC: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
       TESTINGPLATFORM_DIAGNOSTIC_VERBOSITY: Information
+      IS_WORKFLOW: ${{ github.event_name == 'workflow_dispatch' }}
     permissions:
       contents: write # Need to check out code and push changes
       pull-requests: read # Need to find the PR
 
     outputs:
-      enabled: ${{ steps.set-env.outputs.enabled }}
+      has_coverage: ${{ steps.upload-results.outcome == 'success' }}
       pr_found: ${{ steps.pr-check.outputs.pr_found }}
       pr_number: ${{ steps.pr-check.outputs.number }}
 
@@ -86,23 +94,22 @@ jobs:
 
       - id: filter
         name: Check for changed files
+        if: env.IS_WORKFLOW == 'false'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: .github/filter.yml
 
       - id: set-env
         name: Set environment variable
-        # paths-filter sees an empty diff for workflow_dispatch, so force it on.
         run: |
-          if [ "$EVENT_NAME" == "workflow_dispatch" ] || [ "${STEPS_FILTER_OUTPUTS_CODE}" == "true" ] || [ "${STEPS_FILTER_OUTPUTS_TEST}" == "true" ] || [ "${STEPS_FILTER_OUTPUTS_TOOL}" == "true" ]; then
-            echo "ENABLED=1" >> $GITHUB_ENV
-            echo "enabled=1" >> $GITHUB_OUTPUT
+          if [[ "$IS_WORKFLOW" == "true" || "$STEPS_FILTER_OUTPUTS_CODE" == "true" || "$STEPS_FILTER_OUTPUTS_TEST" == "true" || "$STEPS_FILTER_OUTPUTS_TOOL" == "true" ]]; then
+            echo "ENABLED=1" >> "$GITHUB_ENV"
+            echo "enabled=1" >> "$GITHUB_OUTPUT"
           else
-            echo "ENABLED=0" >> $GITHUB_ENV
-            echo "enabled=0" >> $GITHUB_OUTPUT
+            echo "ENABLED=0" >> "$GITHUB_ENV"
+            echo "enabled=0" >> "$GITHUB_OUTPUT"
           fi
         env:
-          EVENT_NAME: ${{ github.event_name }}
           STEPS_FILTER_OUTPUTS_CODE: ${{ steps.filter.outputs.code }}
           STEPS_FILTER_OUTPUTS_TEST: ${{ steps.filter.outputs.test }}
           STEPS_FILTER_OUTPUTS_TOOL: ${{ steps.filter.outputs.tools }}
@@ -117,16 +124,16 @@ jobs:
 
       - id: restore-dotnet-tools
         name: Restore .NET tools
-        if: env.ENABLED == '1'
+        if: env.ENABLED == '1' && env.USE_MERGE == '1'
         run: dotnet tool restore
 
       - id: pr-check
         name: Check if PR for current commit
-        if: env.ENABLED == '1'
+        if: env.ENABLED == '1' && env.IS_WORKFLOW != 'true'
         uses: 8BitJonny/gh-get-current-pr@4056877062a1f3b624d5d4c2bedefa9cf51435c9 # 4.0.0
         with:
           # This will work no matter the trigger event and no matter if it is the first PR commit or not.
-          sha: ${{ github.event.pull_request.head.sha }}
+          sha: ${{ github.event.pull_request.head.sha || github.sha }}
           # By default it returns PRs in any state.
           filterOutClosed: true
           # By default it returns PRs in any state.
@@ -136,26 +143,34 @@ jobs:
         name: Determine if lock files can be updated
         if: env.ENABLED == '1'
         env:
-          PR_FOUND: ${{ steps.pr-check.outputs.pr_found }}
-          EVENT_NAME: ${{ github.event_name }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_FOUND: ${{ steps.pr-check.outputs.pr_found || '' }}
+          PR_NUMBER: ${{ steps.pr-check.outputs.number || '' }}
           REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$PR_FOUND" == "true" ] && { [ "$EVENT_NAME" != "pull_request" ] || [ "$HEAD_REPO" == "$REPO" ]; }; then
-            echo "run=true" >> $GITHUB_OUTPUT
+          PR_LOGIN=""
+          HEAD_REPO=""
+          if [ "$PR_FOUND" = "true" ]; then
+            { read -r PR_LOGIN; read -r HEAD_REPO; } < <(gh pr view "$PR_NUMBER" --repo "$REPO" --json author,headRepository --jq '.author.login, .headRepository.nameWithOwner')
+          fi
+
+          if [ "$PR_FOUND" = "true" ] &&
+             [ "$HEAD_REPO" = "$REPO" ] &&
+             [ "$PR_LOGIN" = "dependabot[bot]" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
           else
-            echo "run=false" >> $GITHUB_OUTPUT
+            echo "run=false" >> "$GITHUB_OUTPUT"
           fi
 
       - id: dotnet-restore
         name: Install dependencies
         if: steps.can-update-locks.outputs.run == 'true'
         run: |
-          dotnet restore --force-evaluate && git add .
+          dotnet restore --force-evaluate
+          git add -- '**/packages.lock.json'
 
       - id: commit
         if: steps.can-update-locks.outputs.run == 'true'
-        continue-on-error: true # Only dotnet test gates the workflow.
         uses: qoomon/actions--create-commit@7102b1a8b3cb8716dc70dbeb6d774c375d779d2f # v1.2.5
         with:
           message: Committing changes to lock files [skip ci]
@@ -164,14 +179,13 @@ jobs:
 
       - id: push-changes
         if: steps.commit.outputs.commit
-        continue-on-error: true # Only dotnet test gates the workflow.
         env:
           HEAD_REF: ${{ github.head_ref || github.ref_name }}
         run: git push origin HEAD:$HEAD_REF
 
       - id: dotnet-restore-locked
         name: Install dependencies
-        if: env.ENABLED == '1' && steps.pr-check.outputs.pr_found == 'false'
+        if: steps.can-update-locks.outputs.run == 'false'
         run: |
           dotnet restore --locked-mode
 
@@ -185,14 +199,14 @@ jobs:
         if: env.ENABLED == '1'
         run: |
           dotnet test  --configuration $BUILD_CONFIG --no-build \
-            --verbosity quiet --crashdump --hangdump --hangdump-timeout 10m \
-            --results-directory "${{ github.workspace }}/TestResults" --results-directory-layout per-module \
+            --verbosity quiet --results-directory "${{ github.workspace }}/TestResults" --results-directory-layout per-module \
             --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
 
       - id: upload-logs
         name: Upload Test Logs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.ENABLED == '1' && failure() && steps.test.outcome == 'failure'
+        # Only upload logs when there are failed tests
+        if: failure() && steps.test.outcome == 'failure'
         with:
           name: test-logs
           path: |
@@ -211,7 +225,8 @@ jobs:
         name: Upload results
         # https://github.com/actions/upload-artifact/blob/main/docs/MIGRATION.md
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.ENABLED == '1'
+        # Upload even if tests fail
+        if: always() && env.ENABLED == '1'
         continue-on-error: true # Only dotnet test gates the workflow.
         with:
           name: code-coverage-report
@@ -221,7 +236,8 @@ jobs:
   coverage:
     name: Publish coverage
     needs: test
-    if: needs.test.outputs.enabled == '1'
+    # Skipping job won't mark workflow as skipped :)
+    if: needs.test.outputs.has_coverage == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true # Publishing failures must not turn dotnet test green runs red.
