@@ -85,7 +85,6 @@ jobs:
       - id: run-semgrep
         name: Run Semgrep
         # semgrep ci needs SEMGREP_APP_TOKEN, which fork PRs do not receive.
-        # paths-filter also sees an empty diff for schedule/workflow_dispatch, so force it on.
         if: ${{ !github.event.pull_request.head.repo.fork && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || steps.filter.outputs.code == 'true' || steps.filter.outputs.workflows == 'true') }}
         run: semgrep ci
         env:
