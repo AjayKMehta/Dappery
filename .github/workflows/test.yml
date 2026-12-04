@@ -91,7 +91,7 @@ jobs:
       - id: set-env
         name: Set environment variable
         run: |
-          if [[ "$IS_WORKFLOW" == "true" || "$STEPS_FILTER_OUTPUTS_CODE" == "true" || "$STEPS_FILTER_OUTPUTS_TEST" == "true" || "$STEPS_FILTER_OUTPUTS_TOOL" == "true" ]]; then
+          if [[ "$IS_WORKFLOW" == "true" || "$STEPS_FILTER_OUTPUTS_CODE" == "true" || "$STEPS_FILTER_OUTPUTS_TEST" == "true" ]]; then
             echo "ENABLED=1" >> "$GITHUB_ENV"
           else
             echo "ENABLED=0" >> "$GITHUB_ENV"
@@ -99,7 +99,6 @@ jobs:
         env:
           STEPS_FILTER_OUTPUTS_CODE: ${{ steps.filter.outputs.code }}
           STEPS_FILTER_OUTPUTS_TEST: ${{ steps.filter.outputs.test }}
-          STEPS_FILTER_OUTPUTS_TOOL: ${{ steps.filter.outputs.tools }}
 
       - id: setup-dotnet
         name: Setup .NET Core
