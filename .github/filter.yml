@@ -6,6 +6,7 @@ code:
 test:
     - .github/workflows/test.yml
     - "**/*.runsettings"
+    - "**/*/testconfig.json"
 tools:
     - "global.json"
     - ".config/dotnet-tools.json"
