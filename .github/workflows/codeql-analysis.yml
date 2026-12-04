@@ -8,7 +8,7 @@ defaults:
 on:
   push:
     branches: [master]
-    paths:
+    paths: &paths
       - 'src/**'
       - 'tests/**'
       - '.github/workflows/codeql-analysis.yml'
@@ -20,14 +20,7 @@ on:
   pull_request:
     branches: [master]
     paths:
-      - 'src/**'
-      - 'tests/**'
-      - '.github/workflows/codeql-analysis.yml'
-      - '**/*.cs'
-      - '**/*.csproj'
-      - '**/Directory.*.props'
-      - '**/*.slnx?'
-      - '**/packages.lock.json'
+      *paths
   workflow_dispatch:
     inputs:
       check_permissions:
