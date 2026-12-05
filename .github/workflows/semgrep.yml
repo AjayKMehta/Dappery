@@ -75,10 +75,19 @@ jobs:
         name: Check action permissions
         uses: GitHubSecurityLab/actions-permissions/monitor@bf82d13b9b10051d224345ab9184f5ede0a94289 # v1.0.2-beta9
         if: env.CHECK_PERMISSIONS == '1'
+        # Based on https://stackoverflow.com/questions/77023798/github-actions-checkout-fetch-history-up-to-before-the-push-event
+      - id: calculate-depth
+        name: Calculate fetch depth
+        env:
+          COMMIT_IDS: ${{ github.event_name == 'push' && join(github.event.commits.*.id, ' ') || '' }}
+        run: |
+          set -- $COMMIT_IDS
+          echo "value=$(($# + 1))" >> "$GITHUB_OUTPUT"
       - id: checkout-repo
         name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: ${{ steps.calculate-depth.outputs.value }}
           persist-credentials: false
       - id: filter
         name: Check for changed files
