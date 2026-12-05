@@ -79,6 +79,18 @@ jobs:
           name: ${{ github.repository }}
           branch: ${{ github.ref_name }}
           sdkCompliance: true
+      - id: get-default-branch
+        name: Get default branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILTIN_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ -n "$BUILTIN_BRANCH" ]; then
+            echo "DEFAULT_BRANCH=$BUILTIN_BRANCH" >> "$GITHUB_ENV"
+          else
+            FALLBACK_BRANCH=$(gh repo view "${{ github.repository }}" --json defaultBranchRef --jq .defaultBranchRef.name)
+            echo "DEFAULT_BRANCH=$FALLBACK_BRANCH" >> "$GITHUB_ENV"
+          fi
       - id: create-prs
         name: Create pull requests
         if: steps.dotnet-version-sweeper.outputs.has-remaining-work == 'true'
@@ -98,7 +110,7 @@ jobs:
             [ -z "$projectDir" ] && continue
             branch="upgrade/$projectDir"
 
-            git checkout -B "$branch" master
+            git checkout -B "$branch" $DEFAULT_BRANCH
             dotnet tool run upgrade-assistant upgrade "$projectDir" --non-interactive -t "$SUPPORT"
 
             git add -A
@@ -109,9 +121,9 @@ jobs:
             # --force-with-lease is rejected as stale info. Lease explicitly.
             expect=$(git ls-remote --heads origin "$branch" | cut -f1)
             git push --force-with-lease="refs/heads/$branch:$expect" -u origin "$branch"
-            gh pr create --base master --head "$branch" \
+            gh pr create --base $DEFAULT_BRANCH --head "$branch" \
               --title "Upgraded $projectDir" \
               --body "Proposed upgrade for $projectDir" \
               || echo "PR already exists for $branch"
           done <<< "$UPGRADE_PROJECTS"
-          git checkout master
+          git checkout $DEFAULT_BRANCH
