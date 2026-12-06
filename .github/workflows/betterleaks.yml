@@ -3,6 +3,8 @@ name: betterleaks
 on:
   pull_request:
   push:
+    branches-ignore:
+      - 'gh-readonly-queue/**'
   merge_group:
   workflow_dispatch:
     inputs:
