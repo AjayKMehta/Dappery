@@ -12,4 +12,5 @@ rules:
         "*": hash-pin
   dangerous-triggers:
     ignore:
+      - label-merge-conflicts.yml
       - pr-labeler.yml
