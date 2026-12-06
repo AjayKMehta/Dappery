@@ -10,7 +10,7 @@
       "rollForward": false
     },
     "upgrade-assistant": {
-      "version": "0.5.829",
+      "version": "1.0.518",
       "commands": [
         "upgrade-assistant"
       ],
