@@ -64,7 +64,7 @@ jobs:
     timeout-minutes: 15
     container:
       image: semgrep/semgrep@sha256:543f663e06ef0806a62c832a2d55760d6c84b3eb4f3e0e5a0af0321611062c28 # 1.150.0-nonroot
-      # # https://github.com/actions/runner/issues/2033#issuecomment-1598547465
+      # https://github.com/actions/runner/issues/2033#issuecomment-1598547465
       options: --user 1001
     permissions:
       contents: read

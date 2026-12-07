@@ -1,14 +1,19 @@
+any:
+  - '**'
 code:
-    - "**/*.cs"
-    - "**/*.csproj"
-    - "**/*.props"
-    - "**/*.slnx?"
+  - "**/*.cs"
+  - "**/*.csproj"
+  - "**/*.props"
+  - "**/*.slnx?"
+docs:
+  - "**/*.md"
+  - "**/*.txt"
 test:
-    - .github/workflows/test.yml
-    - "**/*.runsettings"
-    - "**/*/testconfig.json"
+  - .github/workflows/test.yml
+  - "**/*.runsettings"
+  - "**/*/testconfig.json"
 tools:
-    - "global.json"
-    - ".config/dotnet-tools.json"
+  - "global.json"
+  - ".config/dotnet-tools.json"
 workflows:
-    - .github/workflows/*.yml
+  - .github/workflows/*.yml

@@ -24,38 +24,14 @@ env:
 permissions: {}
 
 concurrency:
-  # Same group for a branch push and its pull_request run, so only one survives.
-  # github.event.pull_request.number || github.ref: pull request number or branch name if not a pull request
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  # Cancel any in-progress run for the same PR; keep manual runs isolated by run_id.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  pre_job:
-    name: Check for Duplicate Actions
-    # continue-on-error: true # Uncomment once integration is finished
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # Map a step output to a job output
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      should_skip: ${{ steps.check-duplicate-actions.outputs.should_skip }}
-    steps:
-      - id: check-permissions
-        name: Check action permissions
-        uses: GitHubSecurityLab/actions-permissions/monitor@bf82d13b9b10051d224345ab9184f5ede0a94289 # v1.0.2-beta9
-        if: env.CHECK_PERMISSIONS == '1'
-      - id: check-duplicate-actions
-        name: Check for duplicate actions
-        uses: fkirc/skip-duplicate-actions@b974a9395958c231af965b70070979a577efa578 # v5.3.2
-        with:
-          skip_after_successful_duplicate: true
-          concurrent_skipping: same_content_newer
   infersharp:
     name: Infersharp
-    needs: pre_job
-    if: github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' && needs.pre_job.outputs.should_skip != 'true'
+    if: github.event_name == 'workflow_dispatch' || (github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -100,7 +76,7 @@ jobs:
           STEPS_RUN_INFERSHARP_OUTPUTS_RESULTS: ${{ steps.run-infersharp.outputs.results }}
       - id: upload-sarif
         name: Upload SARIF output to GitHub Security Center
-        continue-on-error: true
+        continue-on-error: ${{ github.event.pull_request.head.repo.fork == true }}
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: infer-out/report.sarif
