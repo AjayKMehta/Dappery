@@ -55,6 +55,7 @@ jobs:
           skip_after_successful_duplicate: true
           concurrent_skipping: same_content_newer
           do_not_skip: '["workflow_dispatch", "schedule", "merge_group"]'
+
   scan-secrets:
     name: Scan for secrets
     needs: pre_job
