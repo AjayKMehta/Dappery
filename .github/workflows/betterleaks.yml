@@ -22,7 +22,7 @@ concurrency:
   # - Avoids push + pull_request canceling each other on open PRs
   # - Cancels outdated runs when new commits are pushed to the same branch or PR
   # - Isolates each merge_group queue ref and manual workflow_dispatch run
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && github.run_id) || github.ref }}
   cancel-in-progress: true
 
 env:
