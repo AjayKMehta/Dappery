@@ -55,7 +55,7 @@ jobs:
   review-deps:
     name: Review Dependencies
     needs: pre_job
-    if: needs.pre_job.outputs.should_skip != 'true'
+    if: ${{ github.actor != 'dependabot[bot]' && !cancelled() && needs.pre_job.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -73,13 +73,14 @@ jobs:
           persist-credentials: false
       - id: review-deps
         name: Review dependencies
-        # A branch-creation push has a zero before-SHA, which the compare API rejects.
-        if: ${{ github.event_name != 'push' || !github.event.created }}
+        # Skip only if initializing the default branch with a zero before-SHA
+        if: >-
+          github.event_name != 'push' ||
+          github.ref_name != github.event.repository.default_branch ||
+          github.event.before != '0000000000000000000000000000000000000000'
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
-          base-ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || github.event.repository.default_branch) || github.event_name == 'merge_group' && github.event.merge_group.base_sha || 'unsupported trigger' }}
-          head-ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event_name == 'push' && github.sha || github.event_name == 'merge_group' && github.event.merge_group.head_sha || 'unsupported trigger' }}
           fail-on-severity: high
-          comment-summary-in-pr: always
+          comment-summary-in-pr: ${{ github.event_name == 'pull_request' && 'always' || 'never' }}
           retry-on-snapshot-warnings: true
           show-patched-versions: true
