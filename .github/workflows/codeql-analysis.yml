@@ -185,6 +185,7 @@ jobs:
 
       - id: filter
         name: Check for changed files
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: .github/filter.yml
@@ -193,7 +194,7 @@ jobs:
       - id: set-env
         name: Set environment variables
         run: |
-          ENABLED="${{ github.event_name == 'workflow_dispatch' || (steps.filter.outputs.any == 'true' && steps.filter.outputs.docs == 'false') }}"
+          ENABLED="${{ github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group' == 'true' || steps.filter.outputs.code == 'true' }}"
           echo "ENABLED=$ENABLED" >> "$GITHUB_ENV"
 
           if [ "$ENABLED" = "true" ] && [ "${{ matrix.build-mode }}" = "manual" ] && ( [ "${{ github.event_name }}" != "pull_request" ] || [ "${{ github.event.pull_request.head.repo.fork }}" != "true" ] ); then
