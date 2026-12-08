@@ -78,20 +78,23 @@ jobs:
           persist-credentials: false
       - id: detect-secrets
         name: Detect secrets
-        uses: dortort/betterleaks-action@a7fd234802174258836b901156ac35c5d692990c # v0.2.0
+        uses: dortort/betterleaks-action@d3e841507264cb7b91d2afbb410417ab06c16c12 # v0.3.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BETTERLEAKS_CONFIG: .betterleaks.toml
         with:
           fail-on-leak: true
-          scan-mode: 'auto'
-          redact: 'true'
+          scan-mode: auto
+          redact: true
           version: 1.10.1
           timeout: 600
       - id: upload-sarif
         name: Upload sarif
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         # Fork PRs cannot upload SARIF (no security-events: write).
-        if: always() && steps.detect-secrets.outputs.sarif-path != '' && !github.event.pull_request.head.repo.fork
+        if: >-
+          always() &&
+          steps.detect-secrets.outputs.sarif-path != '' &&
+          (github.event_name != 'pull_request' || !github.event.pull_request.head.repo.fork)
         with:
           sarif_file: ${{ steps.detect-secrets.outputs.sarif-path }}
