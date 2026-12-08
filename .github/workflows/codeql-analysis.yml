@@ -75,6 +75,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      updated_sha: ${{ steps.push.outputs.updated_sha }}
 
     env:
       NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
@@ -117,25 +119,23 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git commit -m "Update NuGet lock files [skip ci]"
+          echo "committed=true" >> "$GITHUB_OUTPUT"
 
       - id: push
         name: Push changes
-        if: steps.commit.outcome == 'success' && steps.commit.conclusion == 'success'
+        if: steps.commit.outputs.committed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           EXPECTED_TIP: ${{ github.event.pull_request.head.sha }}
         run: |
-          if ! git log -1 --format=%s | grep -Fxq "Update NuGet lock files [skip ci]"; then
-            echo "No lock-file commit to push."
-            exit 0
-          fi
-
           gh auth setup-git
 
           git push \
             --force-with-lease="refs/heads/$HEAD_REF:$EXPECTED_TIP" \
             origin "HEAD:refs/heads/$HEAD_REF"
+
+          echo "updated_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   analyze:
     name: Analyze (${{ matrix.language }})
@@ -178,6 +178,8 @@ jobs:
         name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # If update-lock-files pushed a commit, check out that new SHA instead of the stale PR merge commit
+          ref: ${{ needs.update-lock-files.outputs.updated_sha || '' }}
           fetch-depth: ${{ steps.calculate-depth.outputs.value }}
           persist-credentials: false
 
