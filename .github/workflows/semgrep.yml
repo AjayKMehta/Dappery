@@ -6,7 +6,7 @@ on:
   push:
     branches: [master]
   schedule:
-    - cron: 0 0 * * 0
+    - cron: '0 0 * * 0'
   workflow_dispatch:
     inputs:
       reason:
@@ -23,9 +23,11 @@ on:
         default: '0'
 
 concurrency:
-  # Same group for a branch push and its pull_request run, so only one survives.
-  # github.event.pull_request.number || github.ref: pull request number or branch name if not a pull request
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  # Separate groups for pull_request, branch pushes, merge_group refs, and manual runs:
+  # - Avoids push + pull_request canceling each other on open PRs
+  # - Cancels outdated runs when new commits are pushed to the same branch or PR
+  # - Isolates each merge_group queue ref and manual workflow_dispatch run
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || ((github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.run_id) || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -36,6 +38,7 @@ permissions: {}
 jobs:
   pre_job:
     name: Check for Duplicate Actions
+    if: github.event_name != 'workflow_dispatch' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -51,15 +54,18 @@ jobs:
         if: env.CHECK_PERMISSIONS == '1'
       - id: check-duplicate-actions
         name: Check for duplicate actions
+        # If API errors, allow semgrep to still run
+        continue-on-error: true
         uses: fkirc/skip-duplicate-actions@b974a9395958c231af965b70070979a577efa578 # v5.3.2
         with:
           skip_after_successful_duplicate: true
           concurrent_skipping: same_content_newer
+          do_not_skip: '["workflow_dispatch", "schedule", "merge_group"]'
 
   semgrep:
     name: Semgrep/CI
     needs: pre_job
-    if: needs.pre_job.outputs.should_skip != 'true'
+    if: ${{ !cancelled() && needs.pre_job.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -81,8 +87,12 @@ jobs:
         env:
           COMMIT_IDS: ${{ github.event_name == 'push' && join(github.event.commits.*.id, ' ') || '' }}
         run: |
-          set -- $COMMIT_IDS
-          echo "value=$(($# + 1))" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "value=0" >> "$GITHUB_OUTPUT"
+          else
+            set -- $COMMIT_IDS
+            echo "value=$(($# + 1))" >> "$GITHUB_OUTPUT"
+          fi
       - id: checkout-repo
         name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
