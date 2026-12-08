@@ -61,7 +61,7 @@ jobs:
           skip_after_successful_duplicate: true
           concurrent_skipping: same_content_newer
           do_not_skip: '["workflow_dispatch", "schedule", "merge_group"]'
-
+  # Workaround for this long-standing issue: https://github.com/dependabot/dependabot-core/issues/13474
   update-lock-files:
     name: Update Dependabot lock files
     needs: pre_job
