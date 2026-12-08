@@ -6,10 +6,12 @@ defaults:
     shell: bash
 
 on:
-  push:
-  pull_request:
-    types: [opened, synchronize, reopened]
   merge_group:
+    types: [checks_requested]
+  push:
+    branches-ignore: ["gh-readonly-queue/**"]
+  pull_request:
+    types: [opened, reopened, synchronize]
 
 env:
   CHECK_PERMISSIONS: 0
@@ -17,18 +19,19 @@ env:
 permissions: {}
 
 concurrency:
-  # Same group for a branch push and its pull_request run, so only one survives.
-  # github.event.pull_request.number || github.ref: pull request number or branch name if not a pull request
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  # Separate groups for pull_request, branch pushes, merge_group refs:
+  # - Avoids push + pull_request canceling each other on open PRs
+  # - Cancels outdated runs when new commits are pushed to the same branch or PR
+  # - Isolates each merge_group queue ref
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   pre_job:
     name: Check for Duplicate Actions
-    # continue-on-error: true # Uncomment once integration is finished
+    if: github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Map a step output to a job output
     permissions:
       actions: read
       contents: read
@@ -42,9 +45,12 @@ jobs:
       - id: check-duplicate-actions
         name: Check for duplicate actions
         uses: fkirc/skip-duplicate-actions@b974a9395958c231af965b70070979a577efa578 # v5.3.2
+        # If API errors, allow review-deps to still run
+        continue-on-error: true
         with:
           skip_after_successful_duplicate: true
           concurrent_skipping: same_content_newer
+          do_not_skip: '["merge_group"]'
 
   review-deps:
     name: Review Dependencies
