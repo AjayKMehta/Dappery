@@ -3,6 +3,8 @@ name: Semgrep
 on:
   pull_request:
     branches: [master]
+  merge_group:
+    branches: [master]
   push:
     branches: [master]
   schedule:
@@ -87,7 +89,7 @@ jobs:
         env:
           COMMIT_IDS: ${{ github.event_name == 'push' && join(github.event.commits.*.id, ' ') || '' }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
+          if [ "${{ github.event_name }}" = "pull_request" ] || [ "${{ github.event_name }}" = "merge_group" ]; then
             echo "value=0" >> "$GITHUB_OUTPUT"
           else
             set -- $COMMIT_IDS
