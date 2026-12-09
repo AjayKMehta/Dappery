@@ -6,6 +6,8 @@ defaults:
     shell: bash
 
 on:
+  merge_group:
+    types: [checks_requested]
   push:
   pull_request:
   workflow_dispatch:
@@ -18,22 +20,43 @@ on:
           - "0"
           - "1"
         default: "0"
+      build_config:
+        description: Build configuration.
+        required: false
+        type: choice
+        options:
+          - "Release"
+          - "Debug"
+        default: "Release"
 
 concurrency:
-  # Same group for a branch push and its pull_request run, so only one survives.
-  # github.event.pull_request.number || github.ref: pull request number or branch name if not a pull request
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  # Separate groups for pull_request, branch pushes, merge_group refs, and manual runs:
+  # - Avoids push + pull_request canceling each other on open PRs
+  # - Cancels outdated runs when new commits are pushed to the same branch or PR
+  # - Groups merge_group runs by head SHA to cancel orphaned runs if re-queued
+  # - Isolates each manual workflow_dispatch run
+  group: >-
+    ${{
+      github.workflow
+    }}-${{
+      github.event.pull_request.number
+      || (github.event_name == 'merge_group' && (github.event.merge_group.head_sha || github.ref))
+      || (github.event_name == 'workflow_dispatch' && github.run_id)
+      || github.ref
+    }}
   cancel-in-progress: true
+
 
 env:
   CHECK_PERMISSIONS: ${{ inputs.check_permissions || '0' }}
-  BUILD_CONFIG: Release
+  BUILD_CONFIG: ${{ inputs.build_config || 'Release' }}
 
 permissions: {}
 
 jobs:
   pre_job:
     name: Check for Duplicate Actions
+    if: github.event_name != 'workflow_dispatch' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -49,15 +72,93 @@ jobs:
         if: env.CHECK_PERMISSIONS == '1'
       - id: check-duplicate-actions
         name: Check for duplicate actions
+        # If API errors, allow to still run
+        continue-on-error: true
         uses: fkirc/skip-duplicate-actions@b974a9395958c231af965b70070979a577efa578 # v5.3.2
         with:
           skip_after_successful_duplicate: true
           concurrent_skipping: same_content_newer
+          do_not_skip: '["workflow_dispatch", "schedule", "merge_group"]'
+
+  # Workaround for this long-standing issue: https://github.com/dependabot/dependabot-core/issues/13474
+  update-lock-files:
+    name: Update Dependabot lock files
+    needs: pre_job
+    if: >-
+      needs.pre_job.outputs.should_skip != 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      updated_sha: ${{ steps.push.outputs.updated_sha }}
+
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+    steps:
+      - id: check-permissions
+        name: Check action permissions
+        uses: GitHubSecurityLab/actions-permissions/monitor@bf82d13b9b10051d224345ab9184f5ede0a94289 # v1.0.2-beta9
+        if: env.CHECK_PERMISSIONS == '1'
+
+      - id: checkout-pr-head
+        name: Checkout PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - id: setup-dotnet
+        name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+
+      - id: restore-update-lockfiles
+        name: Restore and update lock files
+        run: |
+          dotnet restore --force-evaluate
+          find . -name 'packages.lock.json' -not -path '*/.*' -exec git add -- {} +
+
+      - id: commit
+        name: Commit lock-file changes
+        run: |
+          if git diff --cached --quiet; then
+            echo "No lock-file changes."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git commit -m "Update NuGet lock files [skip ci]"
+          echo "committed=true" >> "$GITHUB_OUTPUT"
+
+      - id: push
+        name: Push changes
+        if: steps.commit.outputs.committed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          EXPECTED_TIP: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh auth setup-git
+
+          git push \
+            --force-with-lease="refs/heads/$HEAD_REF:$EXPECTED_TIP" \
+            origin "HEAD:refs/heads/$HEAD_REF"
+
+          echo "updated_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   test:
     name: Run Tests
-    needs: pre_job
-    if: needs.pre_job.outputs.should_skip != 'true'
+    needs: [pre_job, update-lock-files]
+    if: ${{ !failure() && !cancelled() && needs.pre_job.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -65,9 +166,9 @@ jobs:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       TESTINGPLATFORM_DIAGNOSTIC: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
-      IS_WORKFLOW: ${{ github.event_name == 'workflow_dispatch' }}
+      IS_SPECIAL: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group'  }}
     permissions:
-      contents: write # Need to check out code and push changes
+      contents: read # Need to check out code
       pull-requests: read # Need to find the PR
 
     outputs:
@@ -93,12 +194,14 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # If update-lock-files pushed a commit, check out that new SHA instead of the stale PR merge commit
+          ref: ${{ needs.update-lock-files.outputs.updated_sha || '' }}
           fetch-depth: ${{ steps.calculate-depth.outputs.value }}
           persist-credentials: false
 
       - id: filter
         name: Check for changed files
-        if: env.IS_WORKFLOW == 'false'
+        if: github.event_name != 'workflow_dispatch' && github.event_name != 'merge_group'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: .github/filter.yml
@@ -106,7 +209,7 @@ jobs:
       - id: set-env
         name: Set environment variable
         run: |
-          if [[ "$IS_WORKFLOW" == "true" || "$STEPS_FILTER_OUTPUTS_CODE" == "true" || "$STEPS_FILTER_OUTPUTS_TEST" == "true" ]]; then
+          if [[ "$IS_SPECIAL" == "true" || "$STEPS_FILTER_OUTPUTS_CODE" == "true" || "$STEPS_FILTER_OUTPUTS_TEST" == "true" ]]; then
             echo "ENABLED=1" >> "$GITHUB_ENV"
           else
             echo "ENABLED=0" >> "$GITHUB_ENV"
@@ -114,6 +217,15 @@ jobs:
         env:
           STEPS_FILTER_OUTPUTS_CODE: ${{ steps.filter.outputs.code }}
           STEPS_FILTER_OUTPUTS_TEST: ${{ steps.filter.outputs.test }}
+
+      - id: pr-check
+        name: Check if PR for current commit
+        if: env.ENABLED == '1' && github.event_name != 'workflow_dispatch'
+        uses: 8BitJonny/gh-get-current-pr@4056877062a1f3b624d5d4c2bedefa9cf51435c9 # 4.0.0
+        with:
+          sha: ${{ needs.update-lock-files.outputs.updated_sha || github.event.pull_request.head.sha || github.sha }}
+          filterOutClosed: true
+          filterOutDraft: true
 
       - id: setup-dotnet
         name: Setup .NET Core
@@ -123,78 +235,9 @@ jobs:
           cache: true
           cache-dependency-path: "**/packages.lock.json"
 
-      - id: pr-check
-        name: Check if PR for current commit
-        if: env.ENABLED == '1' && env.IS_WORKFLOW != 'true'
-        uses: 8BitJonny/gh-get-current-pr@4056877062a1f3b624d5d4c2bedefa9cf51435c9 # 4.0.0
-        with:
-          # This will work no matter the trigger event and no matter if it is the first PR commit or not.
-          sha: ${{ github.event.pull_request.head.sha || github.sha }}
-          # By default it returns PRs in any state.
-          filterOutClosed: true
-          # By default it returns PRs in any state.
-          filterOutDraft: true
-
-      - id: can-update-locks
-        name: Determine if lock files can be updated
-        if: env.ENABLED == '1'
-        env:
-          PR_FOUND: ${{ steps.pr-check.outputs.pr_found || '' }}
-          PR_NUMBER: ${{ steps.pr-check.outputs.number || '' }}
-          REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          PR_LOGIN=""
-          HEAD_REPO=""
-          if [ "$PR_FOUND" = "true" ]; then
-            { read -r PR_LOGIN; read -r HEAD_REPO; } < <(gh pr view "$PR_NUMBER" --repo "$REPO" --json author,headRepository --jq '.author.login, .headRepository.nameWithOwner')
-          fi
-
-          if [ "$PR_FOUND" = "true" ] &&
-             [ "$HEAD_REPO" = "$REPO" ] &&
-             [ "$PR_LOGIN" = "dependabot[bot]" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - id: dotnet-restore
-        name: Restore (update lock)
-        if: steps.can-update-locks.outputs.run == 'true'
-        run: |
-          dotnet restore --force-evaluate
-          git add -- '**/packages.lock.json'
-
-      - id: commit
-        if: steps.can-update-locks.outputs.run == 'true'
-        uses: qoomon/actions--create-commit@7102b1a8b3cb8716dc70dbeb6d774c375d779d2f # v1.2.5
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GIT_CONFIG_COUNT: 1
-          GIT_CONFIG_KEY_0: credential.helper
-          GIT_CONFIG_VALUE_0: '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
-        with:
-          message: Committing changes to lock files [skip ci]
-          allow-empty: false
-          skip-empty: true
-
-      # The lease makes the push fail if the PR branch moved after checkout,
-      # e.g. Dependabot pushed a newer commit. That is intentional: the stale
-      # lock-file commit must not overwrite it; the next run recomputes locks.
-      - id: push-changes
-        if: steps.commit.outputs.commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.head_ref || github.ref_name }}
-          EXPECTED_TIP: ${{ github.event.pull_request.head.sha || github.sha }}
-          GIT_CONFIG_COUNT: 1
-          GIT_CONFIG_KEY_0: credential.helper
-          GIT_CONFIG_VALUE_0: '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
-        run: git push --force-with-lease="refs/heads/$HEAD_REF:$EXPECTED_TIP" origin "HEAD:$HEAD_REF"
-
       - id: dotnet-restore-locked
         name: Restore (locked)
-        if: steps.can-update-locks.outputs.run == 'false'
+        if: env.ENABLED == '1'
         run: |
           dotnet restore --locked-mode
 
@@ -289,7 +332,7 @@ jobs:
           hide_classify: OUTDATED
           skip_unchanged: true
           number: ${{ needs.test.outputs.pr_number }}
-          path: coverage/coveragereport/Summary.md
+          path: coverage/coveragereport/SummaryGithub.md
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           header: Code coverage
 
