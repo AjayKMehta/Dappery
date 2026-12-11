@@ -2,8 +2,10 @@ name: GitHub Actions Lockfile
 
 on:
   pull_request:
+    paths: ['.github/workflows/**']
   push:
-    branches: [master]
+    branches: master
+    paths: ['.github/workflows/**']
 
 concurrency:
   group: lockfile-${{ github.head_ref || github.ref }}
