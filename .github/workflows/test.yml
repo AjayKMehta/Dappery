@@ -68,13 +68,13 @@ jobs:
     steps:
       - id: check-permissions
         name: Check action permissions
-        uses: GitHubSecurityLab/actions-permissions/monitor@bf82d13b9b10051d224345ab9184f5ede0a94289 # v1.0.2-beta9
+        uses: GitHubSecurityLab/actions-permissions/monitor@v1.0.2-beta9
         if: env.CHECK_PERMISSIONS == '1'
       - id: check-duplicate-actions
         name: Check for duplicate actions
         # If API errors, allow to still run
         continue-on-error: true
-        uses: fkirc/skip-duplicate-actions@b974a9395958c231af965b70070979a577efa578 # v5.3.2
+        uses: fkirc/skip-duplicate-actions@v5.3.2
         with:
           skip_after_successful_duplicate: true
           concurrent_skipping: same_content_newer
@@ -104,12 +104,12 @@ jobs:
     steps:
       - id: check-permissions
         name: Check action permissions
-        uses: GitHubSecurityLab/actions-permissions/monitor@bf82d13b9b10051d224345ab9184f5ede0a94289 # v1.0.2-beta9
+        uses: GitHubSecurityLab/actions-permissions/monitor@v1.0.2-beta9
         if: env.CHECK_PERMISSIONS == '1'
 
       - id: checkout-pr-head
         name: Checkout PR head
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 1
@@ -117,7 +117,7 @@ jobs:
 
       - id: setup-dotnet
         name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        uses: actions/setup-dotnet@v6.1.0
 
       - id: restore-update-lockfiles
         name: Restore and update lock files
@@ -179,7 +179,7 @@ jobs:
     steps:
       - id: check-permissions
         name: Check action permissions
-        uses: GitHubSecurityLab/actions-permissions/monitor@bf82d13b9b10051d224345ab9184f5ede0a94289 # v1.0.2-beta9
+        uses: GitHubSecurityLab/actions-permissions/monitor@v1.0.2-beta9
         if: env.CHECK_PERMISSIONS == '1'
 
         # Based on https://stackoverflow.com/questions/77023798/github-actions-checkout-fetch-history-up-to-before-the-push-event
@@ -192,7 +192,7 @@ jobs:
           echo "value=$(($# + 1))" >> "$GITHUB_OUTPUT"
 
       - name: Checkout Repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           # If update-lock-files pushed a commit, check out that new SHA instead of the stale PR merge commit
           ref: ${{ needs.update-lock-files.outputs.updated_sha || '' }}
@@ -202,7 +202,7 @@ jobs:
       - id: filter
         name: Check for changed files
         if: github.event_name != 'workflow_dispatch' && github.event_name != 'merge_group'
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        uses: dorny/paths-filter@v4.0.3
         with:
           filters: .github/filter.yml
 
@@ -221,7 +221,7 @@ jobs:
       - id: pr-check
         name: Check if PR for current commit
         if: env.ENABLED == '1' && github.event_name != 'workflow_dispatch'
-        uses: 8BitJonny/gh-get-current-pr@4056877062a1f3b624d5d4c2bedefa9cf51435c9 # 4.0.0
+        uses: 8BitJonny/gh-get-current-pr@4.0.0
         with:
           sha: ${{ needs.update-lock-files.outputs.updated_sha || github.event.pull_request.head.sha || github.sha }}
           filterOutClosed: true
@@ -229,7 +229,7 @@ jobs:
 
       - id: setup-dotnet
         name: Setup .NET Core
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        uses: actions/setup-dotnet@v6.1.0
         if: env.ENABLED == '1'
         with:
           cache: true
@@ -257,7 +257,7 @@ jobs:
 
       - id: upload-logs
         name: Upload Test Logs
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         # Only upload logs when there are failed tests
         if: failure() && steps.test.outcome == 'failure'
         with:
@@ -272,7 +272,7 @@ jobs:
       - id: upload-results
         name: Upload results
         # https://github.com/actions/upload-artifact/blob/main/docs/MIGRATION.md
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         # Upload even if tests fail
         if: always() && env.ENABLED == '1'
         continue-on-error: true # Only dotnet test gates the workflow.
@@ -294,14 +294,14 @@ jobs:
       pull-requests: write # Need to update the coverage comment
     steps:
       - name: Download coverage results
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        uses: actions/download-artifact@v8.0.2
         with:
           name: code-coverage-report
           path: coverage
 
       - id: generate-report
         name: Generate codecoverage report
-        uses: danielpalme/ReportGenerator-GitHub-Action@70c37c4d588cff5bf9cf190830c6f01dfcfb884b # 5.6.1
+        uses: danielpalme/ReportGenerator-GitHub-Action@v5.6.1
         with:
           reports: "coverage/**/*.cobertura.xml"
           # yamllint disable-line
@@ -313,7 +313,7 @@ jobs:
         name: Upload code coverage results to codecov
         # Fork PRs get no CODECOV_TOKEN.
         if: ${{ !github.event.pull_request.head.repo.fork }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@v7.1.1
         with:
           flags: unittests
           fail_ci_if_error: true
@@ -324,7 +324,7 @@ jobs:
       # https://github.com/danielpalme/ReportGenerator/issues/431
       - id: publish-pr-cov-summary
         name: Publish PR coverage summary
-        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+        uses: marocchino/sticky-pull-request-comment@v3.0.5
         # Fork PRs cannot comment (read-only GITHUB_TOKEN).
         if: needs.test.outputs.pr_found == 'true' && !github.event.pull_request.head.repo.fork
         with:
@@ -342,7 +342,7 @@ jobs:
         shell: bash
 
       - name: Upload coverage report
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-report
           path: coverage/coveragereport/*.md

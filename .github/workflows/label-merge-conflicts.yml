@@ -20,12 +20,12 @@ jobs:
     steps:
       - id: check-permissions
         name: Check action permissions
-        uses: GitHubSecurityLab/actions-permissions/monitor@bf82d13b9b10051d224345ab9184f5ede0a94289 # v1.0.2-beta9
+        uses: GitHubSecurityLab/actions-permissions/monitor@v1.0.2-beta9
         if: env.CHECK_PERMISSIONS == '1'
       # https://github.com/marketplace/actions/auto-label-merge-conflicts
       - id: label-merge-conflict
         name: Label merge conflict
-        uses: step-security/actions-label-merge-conflict@c4ce93dc160f40a38e72af3e7a77211d88374063 # v3.1.0
+        uses: step-security/actions-label-merge-conflict@v3.1.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           commentOnDirty: This pull request has conflicts. Please rebase or merge target branch.
