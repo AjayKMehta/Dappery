@@ -7,7 +7,7 @@ namespace Dappery.Core.Breweries.Commands.DeleteBrewery;
 [ExcludeFromCodeCoverage]
 public class DeleteBreweryCommandValidator : AbstractValidator<DeleteBreweryCommand>
 {
-    public DeleteBreweryCommandValidator() => RuleFor(b => b.BreweryId)
+    public DeleteBreweryCommandValidator() => RuleFor(static b => b.BreweryId)
         .NotEmpty()
         .WithMessage("Must supply the brewery ID");
 }

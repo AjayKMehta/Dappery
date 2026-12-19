@@ -17,7 +17,7 @@ public static partial class RuleBuilderExtensions
 
     public static void NotNullOrEmpty<T>(this IRuleBuilder<T, string?> ruleBuilder)
     {
-        _ = ruleBuilder.Custom((stringToValidate, context) =>
+        _ = ruleBuilder.Custom(static (stringToValidate, context) =>
           {
               if (string.IsNullOrWhiteSpace(stringToValidate))
                   context.AddFailure($"{context.PropertyPath} cannot be null, or empty");
@@ -26,7 +26,7 @@ public static partial class RuleBuilderExtensions
 
     public static void HasValidStateAbbreviation<T>(this IRuleBuilder<T, string?> ruleBuilder)
     {
-        _ = ruleBuilder.Custom((stateAbbreviation, context) =>
+        _ = ruleBuilder.Custom(static (stateAbbreviation, context) =>
           {
               if (stateAbbreviation is not null && !ValidStateRegex().IsMatch(stateAbbreviation))
                   context.AddFailure($"{stateAbbreviation} is not a valid state code");
@@ -37,7 +37,7 @@ public static partial class RuleBuilderExtensions
 
     public static void HasValidStreetAddress<T>(this IRuleBuilder<T, string?> ruleBuilder)
     {
-        _ = ruleBuilder.Custom((streetAddress, context) =>
+        _ = ruleBuilder.Custom(static (streetAddress, context) =>
           {
               if (string.IsNullOrWhiteSpace(streetAddress))
               {
@@ -53,7 +53,7 @@ public static partial class RuleBuilderExtensions
 
     public static void HasValidZipCode<T>(this IRuleBuilder<T, string?> ruleBuilder)
     {
-        _ = ruleBuilder.Custom((zipCode, context) =>
+        _ = ruleBuilder.Custom(static (zipCode, context) =>
           {
               if (string.IsNullOrWhiteSpace(zipCode))
               {

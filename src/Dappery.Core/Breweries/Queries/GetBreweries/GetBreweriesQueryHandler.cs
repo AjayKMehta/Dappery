@@ -26,7 +26,7 @@ public class GetBreweriesQueryHandler : IRequestHandler<GetBreweriesQuery, Brewe
         _unitOfWork.Commit();
 
         // Map our breweries from the returned query
-        IEnumerable<BreweryDto> mappedBreweries = breweries.Select(b => b.ToBreweryDto());
+        IEnumerable<BreweryDto> mappedBreweries = breweries.Select(static b => b.ToBreweryDto());
 
         // Map each brewery to its corresponding DTO
         return new BreweryResourceList(mappedBreweries);

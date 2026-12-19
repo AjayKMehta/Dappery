@@ -18,7 +18,7 @@ public static class BreweryExtensions
             {
                 Id = brewery.Id,
                 Name = brewery.Name,
-                Beers = includeBeerList ? brewery.Beers.Select(b => new BeerDto
+                Beers = includeBeerList ? brewery.Beers.Select(static b => new BeerDto
                 {
                     Id = b.Id,
                     Name = b.Name,

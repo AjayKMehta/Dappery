@@ -11,27 +11,27 @@ public class CreateBreweryCommandValidator : AbstractValidator<CreateBreweryComm
 {
     public CreateBreweryCommandValidator()
     {
-        _ = RuleFor(b => b.Dto)
+        _ = RuleFor(static b => b.Dto)
             .NotNull()
             .WithMessage("A request must contain valid creation data");
 
-        RuleFor(b => b.Dto!.Name)
+        RuleFor(static b => b.Dto!.Name)
             .NotNullOrEmpty();
 
-        _ = RuleFor(b => b.Dto.Address)
+        _ = RuleFor(static b => b.Dto.Address)
             .NotNull()
             .WithMessage("Must supply the address of the brewery when creating");
 
-        RuleFor(b => b.Dto.Address!.City)
+        RuleFor(static b => b.Dto.Address!.City)
             .NotNullOrEmpty();
 
-        RuleFor(b => b.Dto.Address!.State)
+        RuleFor(static b => b.Dto.Address!.State)
             .HasValidStateAbbreviation();
 
-        RuleFor(b => b.Dto.Address!.StreetAddress)
+        RuleFor(static b => b.Dto.Address!.StreetAddress)
             .HasValidStreetAddress();
 
-        RuleFor(b => b.Dto.Address!.ZipCode)
+        RuleFor(static b => b.Dto.Address!.ZipCode)
             .HasValidZipCode();
     }
 }

@@ -11,7 +11,7 @@ public class UpdateBeerCommandValidator : AbstractValidator<UpdateBeerCommand>
 {
     public UpdateBeerCommandValidator()
     {
-        _ = RuleFor(b => b.Dto)
+        _ = RuleFor(static b => b.Dto)
             .NotNull()
             .WithMessage("Must supply a beer to update");
 

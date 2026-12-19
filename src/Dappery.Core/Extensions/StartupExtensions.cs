@@ -14,7 +14,7 @@ public static class StartupExtensions
     {
         // Add our MediatR and FluentValidation dependencies
         _ = services
-            .AddMediatR(cfg =>
+            .AddMediatR(static cfg =>
             {
                 _ = cfg
                     .RegisterServicesFromAssembly(typeof(StartupExtensions).Assembly)

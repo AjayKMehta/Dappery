@@ -27,14 +27,14 @@ internal sealed class BeerRepositoryTest : TestFixture
             .ShouldNotBeNull()
             .ShouldBeOfType<List<Beer>>();
         beers.ShouldNotBeEmpty();
-        beers.All(b => b.Brewery is not null).ShouldBeTrue();
-        beers.All(b => b.Brewery!.Address is not null).ShouldBeTrue();
-        beers.All(b => b.Brewery!.Address!.BreweryId == b.Brewery.Id).ShouldBeTrue();
-        beers.Find(b => b.Name == "Hexagenia").ShouldNotBeNull().BeerStyle.ShouldBe(BeerStyle.Ipa);
-        beers.Find(b => b.Name == "Widowmaker").ShouldNotBeNull().BeerStyle.ShouldBe(BeerStyle.DoubleIpa);
-        beers.Find(b => b.Name == "Hooked").ShouldNotBeNull().BeerStyle.ShouldBe(BeerStyle.Lager);
-        beers.Find(b => b.Name == "Pale Ale").ShouldNotBeNull().BeerStyle.ShouldBe(BeerStyle.PaleAle);
-        beers.Find(b => b.Name == "Hazy Little Thing").ShouldNotBeNull().BeerStyle.ShouldBe(BeerStyle.NewEnglandIpa);
+        beers.All(static b => b.Brewery is not null).ShouldBeTrue();
+        beers.All(static b => b.Brewery!.Address is not null).ShouldBeTrue();
+        beers.All(static b => b.Brewery!.Address!.BreweryId == b.Brewery.Id).ShouldBeTrue();
+        beers.Find(static b => b.Name == "Hexagenia").ShouldNotBeNull().BeerStyle.ShouldBe(BeerStyle.Ipa);
+        beers.Find(static b => b.Name == "Widowmaker").ShouldNotBeNull().BeerStyle.ShouldBe(BeerStyle.DoubleIpa);
+        beers.Find(static b => b.Name == "Hooked").ShouldNotBeNull().BeerStyle.ShouldBe(BeerStyle.Lager);
+        beers.Find(static b => b.Name == "Pale Ale").ShouldNotBeNull().BeerStyle.ShouldBe(BeerStyle.PaleAle);
+        beers.Find(static b => b.Name == "Hazy Little Thing").ShouldNotBeNull().BeerStyle.ShouldBe(BeerStyle.NewEnglandIpa);
     }
 
     [Test]
@@ -174,6 +174,6 @@ internal sealed class BeerRepositoryTest : TestFixture
             .Beers
             .ShouldNotBeNull();
         beers.ShouldNotBeEmpty();
-        beers.ShouldNotContain(b => b.Name == "Hexagenia");
+        beers.ShouldNotContain(static b => b.Name == "Hexagenia");
     }
 }

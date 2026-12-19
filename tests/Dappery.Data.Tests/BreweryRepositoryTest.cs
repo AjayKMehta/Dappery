@@ -27,18 +27,18 @@ internal sealed class BreweryRepositoryTest : TestFixture
         _ = breweries.ShouldNotBeNull();
         breweries.ShouldNotBeEmpty();
         breweries.Count.ShouldBe(2);
-        breweries.All(br => br.Address is not null).ShouldBeTrue();
-        breweries.All(br => br.Beers is not null).ShouldBeTrue();
-        breweries.All(br => br.Beers.Count > 0).ShouldBeTrue();
+        breweries.All(static br => br.Address is not null).ShouldBeTrue();
+        breweries.All(static br => br.Beers is not null).ShouldBeTrue();
+        breweries.All(static br => br.Beers.Count > 0).ShouldBeTrue();
 
-        Brewery? brewery = breweries.Find(br => br.Name == "Fall River Brewery");
-        brewery?.Beers.ShouldContain(b => b.Name == "Hexagenia");
-        brewery?.Beers.ShouldContain(b => b.Name == "Widowmaker");
-        brewery?.Beers.ShouldContain(b => b.Name == "Hooked");
+        Brewery? brewery = breweries.Find(static br => br.Name == "Fall River Brewery");
+        brewery?.Beers.ShouldContain(static b => b.Name == "Hexagenia");
+        brewery?.Beers.ShouldContain(static b => b.Name == "Widowmaker");
+        brewery?.Beers.ShouldContain(static b => b.Name == "Hooked");
 
-        brewery = breweries.Find(br => br.Name == "Sierra Nevada Brewing Company");
-        brewery?.Beers.ShouldContain(b => b.Name == "Pale Ale");
-        brewery?.Beers.ShouldContain(b => b.Name == "Hazy Little Thing");
+        brewery = breweries.Find(static br => br.Name == "Sierra Nevada Brewing Company");
+        brewery?.Beers.ShouldContain(static b => b.Name == "Pale Ale");
+        brewery?.Beers.ShouldContain(static b => b.Name == "Hazy Little Thing");
     }
 
     [Test]
@@ -74,9 +74,9 @@ internal sealed class BreweryRepositoryTest : TestFixture
 
         ICollection<Beer> beers = brewery.Beers.ShouldNotBeNull();
         beers.ShouldNotBeEmpty();
-        beers.ShouldContain(b => b.Name == "Hexagenia");
-        beers.ShouldContain(b => b.Name == "Widowmaker");
-        beers.ShouldContain(b => b.Name == "Hooked");
+        beers.ShouldContain(static b => b.Name == "Hexagenia");
+        beers.ShouldContain(static b => b.Name == "Widowmaker");
+        beers.ShouldContain(static b => b.Name == "Hooked");
     }
 
     [Test]
@@ -222,6 +222,6 @@ internal sealed class BreweryRepositoryTest : TestFixture
         // Assert
         _ = breweries.ShouldNotBeNull();
         breweries.Count.ShouldBe(1);
-        breweries.ShouldNotContain(br => br.Name == "Fall River Brewery");
+        breweries.ShouldNotContain(static br => br.Name == "Fall River Brewery");
     }
 }

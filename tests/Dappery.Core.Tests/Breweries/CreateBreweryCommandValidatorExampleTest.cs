@@ -29,7 +29,7 @@ internal sealed class CreateBreweryCommandValidatorExampleTest
         TestValidationResult<CreateBreweryCommand> validationResult = new CreateBreweryCommandValidator().TestValidate(command);
 
         // Assert
-        validationResult.ShouldNotHaveValidationErrorFor(b => b.Dto);
-        validationResult.ShouldNotHaveValidationErrorFor(b => b.Dto.Address);
+        validationResult.ShouldNotHaveValidationErrorFor(static b => b.Dto);
+        validationResult.ShouldNotHaveValidationErrorFor(static b => b.Dto.Address);
     }
 }

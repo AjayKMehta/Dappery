@@ -28,7 +28,7 @@ public class GetBeersQueryHandler : IRequestHandler<GetBeersQuery, BeerResourceL
         _unitOfWork.Commit();
 
         // Map our beers and return the response
-        IEnumerable<BeerDto>? mappedBeers = beers.Select(b => b.ToBeerDto());
+        IEnumerable<BeerDto>? mappedBeers = beers.Select(static b => b.ToBeerDto());
 
         // Return our mapped beers
         return new BeerResourceList(mappedBeers);

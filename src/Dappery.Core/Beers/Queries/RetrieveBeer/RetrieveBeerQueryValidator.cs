@@ -7,7 +7,7 @@ namespace Dappery.Core.Beers.Queries.RetrieveBeer;
 [ExcludeFromCodeCoverage]
 public class RetrieveBeerQueryValidator : AbstractValidator<RetrieveBeerQuery>
 {
-    public RetrieveBeerQueryValidator() => RuleFor(b => b.Id)
+    public RetrieveBeerQueryValidator() => RuleFor(static b => b.Id)
         .NotEmpty()
         .WithMessage("Must supply an ID to retrieve a beer")
         .GreaterThanOrEqualTo(1)

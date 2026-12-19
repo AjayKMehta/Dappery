@@ -9,11 +9,11 @@ public class UpdateBreweryCommandValidator : AbstractValidator<UpdateBreweryComm
 {
     public UpdateBreweryCommandValidator()
     {
-        _ = RuleFor(request => request.Dto)
+        _ = RuleFor(static request => request.Dto)
             .NotNull()
             .WithMessage("Must supply a request body");
 
-        _ = RuleFor(request => request.BreweryId)
+        _ = RuleFor(static request => request.BreweryId)
             .NotEmpty()
             .WithMessage("Must supply a valid brewery ID");
     }

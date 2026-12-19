@@ -68,7 +68,7 @@ public class BeerRepository : IBeerRepository
         // Retrieve the beer from the database
         Beer? beerFromId = (await _dbConnection.QueryAsync<Beer, Brewery, Beer>(
             beerFromIdCommand,
-            (beer, brewery) =>
+            static (beer, brewery) =>
             {
                 beer.Brewery = brewery;
                 return beer;
