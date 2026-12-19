@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Instructions for all coding agents in this repository. Read [CONSTITUTION.md](CONSTITUTION.md) first.
+
 ## What this repo is
 
 - .NET MediatR demo (no web host/API project in `src/`). Projects: `src/Dappery.Domain` (entities/DTOs/media) → `src/Dappery.Core` (MediatR commands/queries/handlers, FluentValidation, `DapperyApiException`, data interfaces) → `src/Dappery.Data` (Dapper repositories, `UnitOfWork`, SQLite/SQL Server/Postgres).
