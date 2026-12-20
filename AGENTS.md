@@ -10,7 +10,7 @@ Instructions for all coding agents in this repository. Read [CONSTITUTION.md](CO
 
 ## Commands (repo root; prefer `just`; default config is Debug)
 
-- Restore: `just restore` | locked: `dotnet restore --locked-mode`. Lock drift recovery: see `README.md` "Package restore".
+- Restore: `just restore` | locked: `just restore --locked-mode`. Lock drift recovery: see `README.md` "Package restore".
 - Build: `just build` (solution) or `just build-proj` followed by a project/solution path; add `-c release` for Release.
 - Test all (native MTP, selected by `global.json` `test.runner`): `just test`. One project: `just test-proj` followed by a project path. One class/method: append `-- --treenode-filter "/*/*/ClassName/*"` (TUnit path; confirm scope from reported names/count).
 - List tests: `just list-tests` (add `--project` to scope). Hot reload: `just test-hot-reload` followed by a project path.
